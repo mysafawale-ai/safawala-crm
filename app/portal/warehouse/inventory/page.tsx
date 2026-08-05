@@ -13,8 +13,23 @@ const STATUS: Record<string, { bg: string; text: string; label: string }> = {
   rented:        { bg: "#dbeafe", text: "#1d4ed8", label: "Rented" },
   in_laundry:    { bg: "#fef9c3", text: "#a16207", label: "In Laundry" },
   damaged:       { bg: "#fee2e2", text: "#b91c1c", label: "Damaged" },
-  under_repair:  { bg: "#fff7ed", text: "#c2410c", label: "Under Repair" },
   inactive:      { bg: "#f1f5f9", text: "#64748b", label: "Inactive" },
+}
+
+// The products table tracks stock as separate numeric counters
+// (stock_available/stock_booked/stock_damaged/stock_in_laundry) — there is no
+// single "status" column, so one is derived here. When a product has zero
+// units available, the counter that explains why (damaged > laundry > booked)
+// wins; "under_repair" was dropped entirely since no stock_* column for it
+// exists in the schema, so that filter could never match anything.
+function deriveStatus(p: any): string {
+  if (p.is_active === false) return "inactive"
+  const available = p.stock_available ?? 0
+  if (available > 0) return "available"
+  if ((p.stock_damaged ?? 0) > 0) return "damaged"
+  if ((p.stock_in_laundry ?? 0) > 0) return "in_laundry"
+  if ((p.stock_booked ?? 0) > 0) return "rented"
+  return "available"
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -40,18 +55,19 @@ export default function WarehouseInventoryPage() {
 
   const filtered = useMemo(() =>
     products.filter(p =>
-      (filter === "all" || (p.status || "available") === filter) &&
+      (filter === "all" || deriveStatus(p) === filter) &&
       (!search ||
         p.name?.toLowerCase().includes(search.toLowerCase()) ||
+        p.product_code?.toLowerCase().includes(search.toLowerCase()) ||
         p.sku?.toLowerCase().includes(search.toLowerCase()) ||
         p.barcode?.includes(search))
     ), [products, search, filter])
 
   const stats = useMemo(() => ({
     total: products.length,
-    available: products.filter(p => p.status === "available" || !p.status).length,
-    rented: products.filter(p => p.status === "rented").length,
-    damaged: products.filter(p => p.status === "damaged").length,
+    available: products.filter(p => deriveStatus(p) === "available").length,
+    rented: products.filter(p => deriveStatus(p) === "rented").length,
+    damaged: products.filter(p => deriveStatus(p) === "damaged").length,
   }), [products])
 
   return (
@@ -97,7 +113,7 @@ export default function WarehouseInventoryPage() {
         </div>
       </div>
       <div style={{ display: "flex", gap: 8, padding: "10px 16px", overflowX: "auto" }}>
-        {["all", "available", "rented", "in_laundry", "damaged", "under_repair"].map(f => (
+        {["all", "available", "rented", "in_laundry", "damaged"].map(f => (
           <button key={f} onClick={() => setFilter(f)}
             style={{ padding: "6px 14px", borderRadius: 20, border: "none", background: filter === f ? COLOR : "rgba(255,255,255,0.8)", color: filter === f ? "white" : "rgba(80,55,30,0.55)", fontSize: 10, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer", fontFamily: "inherit" }}>
             {STATUS[f]?.label ?? "All"}
@@ -126,10 +142,10 @@ export default function WarehouseInventoryPage() {
                   👘
                 </div>
                 <p style={{ margin: "0 0 4px", fontSize: 12, fontWeight: 800, color: "#1e1208", lineHeight: 1.3 }}>{p.name}</p>
-                {p.sku && <p style={{ margin: "0 0 6px", fontSize: 10, color: "rgba(80,55,30,0.4)", fontFamily: "monospace" }}>{p.sku}</p>}
+                {(p.product_code || p.sku) && <p style={{ margin: "0 0 6px", fontSize: 10, color: "rgba(80,55,30,0.4)", fontFamily: "monospace" }}>{p.product_code || p.sku}</p>}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <StatusBadge status={p.status || "available"} />
-                  {p.quantity !== undefined && <span style={{ fontSize: 10, fontWeight: 700, color: "rgba(80,55,30,0.4)" }}>Qty: {p.quantity}</span>}
+                  <StatusBadge status={deriveStatus(p)} />
+                  {typeof p.stock_available === "number" && <span style={{ fontSize: 10, fontWeight: 700, color: "rgba(80,55,30,0.4)" }}>Qty: {p.stock_available}{typeof p.stock_total === "number" ? `/${p.stock_total}` : ""}</span>}
                 </div>
               </div>
             ))}
@@ -147,7 +163,7 @@ export default function WarehouseInventoryPage() {
       />}
 
       {/* FAB — Add Product */}
-      <button onClick={() => router.push("/inventory/add")}
+      <button onClick={() => router.push("/portal/warehouse/inventory/add")}
         style={{ position: "fixed", bottom: "calc(72px + env(safe-area-inset-bottom, 0px) + 12px)", right: 16, zIndex: 40, display: "flex", alignItems: "center", gap: 8, background: `linear-gradient(135deg, ${COLOR}, ${COLOR_DARK})`, border: "none", borderRadius: 18, padding: "14px 20px", color: "white", fontSize: 13, fontWeight: 800, cursor: "pointer", boxShadow: `0 8px 24px ${COLOR}55`, fontFamily: "inherit" }}>
         <span style={{ fontSize: 18 }}>+</span> Add Item
       </button>
