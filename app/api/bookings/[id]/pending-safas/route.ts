@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic"
 function messageFor(booking: any) {
   const items = Array.isArray(booking.pending_safa_items) ? booking.pending_safa_items : []
   const itemText = items.length
-    ? `\\n\\nMissing items:\\n${items.map((item: any) => `• ${typeof item === "string" ? item : `${item.name || "Safa"} — ${item.quantity || 1}`}`).join("\\n")}`
+    ? `\n\nMissing items:\n${items.map((item: any) => `• ${typeof item === "string" ? item : `${item.name || "Safa"} — ${item.quantity || 1}`}`).join("\n")}`
     : ""
-  return `Hello ${booking.customer?.name || "Customer"},\\n\\nThis is a gentle reminder from Safawala regarding booking #${booking.booking_number}. We have received ${Math.max(0, Number(booking.pending_safa_count || 0))} Safas fewer than were issued.${itemText}\\n\\nPlease return the pending Safas at your earliest convenience. Thank you! 🙏`
+  return `Hello ${booking.customer?.name || "Customer"},\n\nThis is a gentle reminder from Safawala regarding booking #${booking.booking_number}. We have received ${Math.max(0, Number(booking.pending_safa_count || 0))} Safas fewer than were issued.${itemText}\n\nPlease return the pending Safas at your earliest convenience. Thank you! 🙏`
 }
 
 async function auth(request: NextRequest) {
