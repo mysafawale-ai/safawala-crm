@@ -15,6 +15,7 @@ import { format } from "date-fns"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { BookingWorkflowStepper } from "@/components/shared"
+import { PendingSafaPanel } from "@/components/bookings/pending-safa-panel"
 
 // Local view model to align with fields used by this page
 type BookingView = Booking & {
@@ -32,6 +33,8 @@ type BookingView = Booking & {
   customer?: (Customer & { area?: string | null }) | null
   settlement_locked?: boolean
   deposit_amount?: number | null
+  pending_safa_count?: number
+  pending_safa_items?: any[]
 }
 
 export default function BookingDetailPage() {
@@ -368,7 +371,7 @@ export default function BookingDetailPage() {
               Download Settlement Invoice
             </Button>
           )}
-          <Button onClick={() => router.push(`/bookings/${booking.id}/edit`)}>
+          <Button variant="outline" onClick={() => document.getElementById("returns-settlement")?.scrollIntoView({ behavior: "smooth" })}>\n            Pending Safas {Number(booking.pending_safa_count || 0) > 0 && `(${booking.pending_safa_count})`}\n          </Button>\n          <Button onClick={() => router.push(`/bookings/${booking.id}/edit`)}>
             <Edit className="mr-2 h-4 w-4" />
             Edit Booking
           </Button>
