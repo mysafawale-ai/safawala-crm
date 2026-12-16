@@ -22,8 +22,8 @@ export async function GET(request: NextRequest) {
     const phone = booking.customer?.whatsapp || booking.customer?.phone
     if (!phone) continue
     const items = Array.isArray(booking.pending_safa_items) ? booking.pending_safa_items : []
-    const details = items.length ? `\\n\\nMissing items:\\n${items.map((item: any) => `• ${typeof item === "string" ? item : `${item.name || "Safa"} — ${item.quantity || 1}`}`).join("\\n")}` : ""
-    const message = `Hello ${booking.customer?.name || "Customer"},\\n\\nThis is a reminder from Safawala regarding booking #${booking.booking_number}. ${booking.pending_safa_count} Safa(s) are still pending from the return.${details}\\n\\nPlease return them at your earliest convenience. Thank you! 🙏`
+    const details = items.length ? `\n\nMissing items:\n${items.map((item: any) => `• ${typeof item === "string" ? item : `${item.name || "Safa"} — ${item.quantity || 1}`}`).join("\n")}` : ""
+    const message = `Hello ${booking.customer?.name || "Customer"},\n\nThis is a reminder from Safawala regarding booking #${booking.booking_number}. ${booking.pending_safa_count} Safa(s) are still pending from the return.${details}\n\nPlease return them at your earliest convenience. Thank you! 🙏`
     const templateResult = await sendTemplateMessage({
       phone,
       templateName: "pending_safa_reminder",
