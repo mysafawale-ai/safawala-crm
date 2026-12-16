@@ -282,16 +282,16 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
   const { notifications } = useNotifications()
 
   const getNotificationCount = (url: string) => {
+    const area = url.replace(/^\//, "").split("/")[0].toLowerCase()
     return notifications.filter((notification) => {
       if (notification.is_read || notification.is_archived) return false
-      if (notification.action_url === url || notification.action_url?.startsWith(`${url}/`)) return true
+
+      const actionUrl = notification.action_url?.toLowerCase() || ""
+      if (actionUrl === url.toLowerCase() || actionUrl.startsWith(`${url.toLowerCase()}/`)) return true
+
+      // Fall back to the notification type for events that do not have an action URL.
       const type = notification.type?.toLowerCase() || ""
-      if (url === "/bookings") return ["booking", "payment", "quote", "delivery", "modification"].some((value) => type.includes(value))
-      if (url === "/leads") return type.includes("lead")
-      if (url === "/sets") return type.includes("package") || type.includes("collection")
-      if (url === "/customers") return type.includes("customer")
-      if (url === "/inventory") return type.includes("inventory") || type.includes("stock")
-      return false
+      return type === area || type.startsWith(`${area}_`) || type.includes(area)
     }).length
   }
 
