@@ -53,6 +53,7 @@ import Link from "next/link"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import type { UserPermissions } from "@/lib/types"
 import { useI18n } from "@/lib/i18n-context"
+import { useNotifications } from "@/lib/hooks/use-notifications"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   userRole?: string
@@ -278,6 +279,21 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
   const pathname = usePathname()
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [profilePhoto, setProfilePhoto] = useState<string>("")
+  const { notifications } = useNotifications()
+
+  const getNotificationCount = (url: string) => {
+    return notifications.filter((notification) => {
+      if (notification.is_read || notification.is_archived) return false
+      if (notification.action_url === url || notification.action_url?.startsWith(`${url}/`)) return true
+      const type = notification.type?.toLowerCase() || ""
+      if (url === "/bookings") return ["booking", "payment", "quote", "delivery", "modification"].some((value) => type.includes(value))
+      if (url === "/leads") return type.includes("lead")
+      if (url === "/sets") return type.includes("package") || type.includes("collection")
+      if (url === "/customers") return type.includes("customer")
+      if (url === "/inventory") return type.includes("inventory") || type.includes("stock")
+      return false
+    }).length
+  }
 
   const getNavTitle = (title: string) => {
     const key = title.toLowerCase().replace(/[^a-z0-9]/g, "_")
@@ -423,7 +439,7 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                       <Link href={item.url} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-2">
                           <item.icon />
-                          <span>{getNavTitle(item.title)}</span>
+                          <span className="truncate">{getNavTitle(item.title)}</span>\n                        {getNotificationCount(item.url) > 0 && (\n                          <span className="ml-auto inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">\n                            {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}\n                          </span>\n                        )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -456,7 +472,7 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                       <Link href={item.url} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-2">
                           <item.icon />
-                          <span>{getNavTitle(item.title)}</span>
+                          <span className="truncate">{getNavTitle(item.title)}</span>\n                        {getNotificationCount(item.url) > 0 && (\n                          <span className="ml-auto inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">\n                            {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}\n                          </span>\n                        )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -489,7 +505,7 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                       <Link href={item.url} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-2">
                           <item.icon />
-                          <span>{getNavTitle(item.title)}</span>
+                          <span className="truncate">{getNavTitle(item.title)}</span>\n                        {getNotificationCount(item.url) > 0 && (\n                          <span className="ml-auto inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">\n                            {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}\n                          </span>\n                        )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
