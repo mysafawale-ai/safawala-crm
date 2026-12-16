@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireAuth } from "@/lib/auth-middleware"
 import { supabaseServer as supabase } from "@/lib/supabase-server-simple"
-import { sendMessage, sendTemplateMessage } from "@/lib/services/wati-service"
+import { sendAiSensyTemplate } from "@/lib/services/aisensy-service"
 
 export const dynamic = "force-dynamic"
 
@@ -57,12 +57,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   if (!phone) return NextResponse.json({ error: "Customer has no phone number" }, { status: 400 })
   const message = messageFor(booking)
   const items = Array.isArray(booking.pending_safa_items) ? booking.pending_safa_items : []
-  const templateResult = await sendTemplateMessage({
-    phone,
-    templateName: "pending_safa_reminder",
-    parameters: [booking.customer?.name || "Customer", booking.booking_number, String(booking.pending_safa_count), items.map((item: any) => typeof item === "string" ? item : item.name || "Safa").join(", ")]
-  })
-  const result = templateResult.success ? templateResult : await sendMessage({ phone, message })
+  const result = await sendAiSensyTemplate({ phone, customerName: booking.customer?.name || "Customer", templateParams: [booking.customer?.name || "Customer", booking.booking_number, String(booking.pending_safa_count), items.map((item: any) => typeof item === "string" ? item : item.name || "Safa").join(", ")] })
   const now = new Date()
   const next = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)
   await supabase.from("pending_safa_reminders").insert({
