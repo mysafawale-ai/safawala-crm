@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Eye, Edit, Archive, Plus, Package, RotateCcw, ChevronDown, ChevronUp, FileText, Calendar } from "lucide-react"
+import { Eye, Edit, Archive, Plus, Package, RotateCcw, ChevronDown, ChevronUp, FileText, Calendar, MessageCircle } from "lucide-react"
 import Link from "next/link"
 import type { Booking } from "@/lib/types"
 import { TableSkeleton } from "@/components/ui/skeleton-loader"
@@ -352,6 +352,22 @@ export function BookingsTabs({
                 <div className={`${mode ? "col-span-2" : "col-span-1"} flex items-center justify-between lg:block text-right`}>
                   <span className="lg:hidden text-xs font-semibold text-muted-foreground uppercase">Actions</span>
                   <div className="flex items-center justify-end gap-1">
+                    {(booking as any).type !== "sale" && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="relative h-8 w-8 hover:bg-amber-50 hover:text-amber-900 transition-colors rounded-lg"
+                        onClick={() => router.push(`/bookings/${booking.id}#returns-settlement`)}
+                        title="Pending Safas"
+                      >
+                        <MessageCircle className="h-4 w-4 text-amber-600" />
+                        {Number((booking as any).pending_safa_count || 0) > 0 && (
+                          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold leading-4">
+                            {Number((booking as any).pending_safa_count) > 99 ? "99+" : Number((booking as any).pending_safa_count)}
+                          </span>
+                        )}
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
