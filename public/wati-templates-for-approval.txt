@@ -364,3 +364,17 @@ Email: mysafawale@gmail.com
 
 ==================================================
 END OF TEMPLATES FILE
+
+
+==================================================
+PENDING SAFA REMINDER TEMPLATE
+==================================================
+TEMPLATE NAME: pending_safa_reminder
+CATEGORY: UTILITY
+
+Hello {{1}},
+
+This is a reminder from Safawala regarding booking #{{2}}. {{3}} Safa(s) are still pending from the return.
+Missing items: {{4}}
+
+Please return them at your earliest convenience. Thank you!
