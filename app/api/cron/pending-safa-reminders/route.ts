@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseServer as supabase } from "@/lib/supabase-server-simple"
-import { sendMessage, sendTemplateMessage } from "@/lib/services/wati-service"
+import { sendAiSensyTemplate } from "@/lib/services/aisensy-service"
 
 export const dynamic = "force-dynamic"
 
@@ -24,12 +24,7 @@ export async function GET(request: NextRequest) {
     const items = Array.isArray(booking.pending_safa_items) ? booking.pending_safa_items : []
     const details = items.length ? `\n\nMissing items:\n${items.map((item: any) => `• ${typeof item === "string" ? item : `${item.name || "Safa"} — ${item.quantity || 1}`}`).join("\n")}` : ""
     const message = `Hello ${booking.customer?.name || "Customer"},\n\nThis is a reminder from Safawala regarding booking #${booking.booking_number}. ${booking.pending_safa_count} Safa(s) are still pending from the return.${details}\n\nPlease return them at your earliest convenience. Thank you! 🙏`
-    const templateResult = await sendTemplateMessage({
-      phone,
-      templateName: "pending_safa_reminder",
-      parameters: [booking.customer?.name || "Customer", booking.booking_number, String(booking.pending_safa_count), items.map((item: any) => typeof item === "string" ? item : item.name || "Safa").join(", ")]
-    })
-    const result = templateResult.success ? templateResult : await sendMessage({ phone, message })
+      const result = await sendAiSensyTemplate({ phone, customerName: booking.customer?.name || "Customer", templateParams: [booking.customer?.name || "Customer", booking.booking_number, String(booking.pending_safa_count), items.map((item: any) => typeof item === "string" ? item : item.name || "Safa").join(", ")] })
     const now = new Date()
     const next = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)
     await supabase.from("pending_safa_reminders").insert({ booking_id: booking.id, customer_phone: phone, pending_count: booking.pending_safa_count, pending_items: booking.pending_safa_items || [], message, status: result.success ? "sent" : "failed", provider_message_id: result.messageId || null, error: result.error || null })
