@@ -56,7 +56,13 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   const phone = booking.customer?.whatsapp || booking.customer?.phone
   if (!phone) return NextResponse.json({ error: "Customer has no phone number" }, { status: 400 })
   const message = messageFor(booking)
-  const templateResult = await sendTemplateMessage({ phone, templateName: "pending_safa_reminder", parameters: [booking.customer?.name || "Customer", booking.booking_number, String(booking.pending_safa_count), items.map((item: any) => typeof item === "string" ? item : item.name || "Safa").join(", ")] })\n    const result = templateResult.success ? templateResult : await sendMessage({ phone, message })
+  const items = Array.isArray(booking.pending_safa_items) ? booking.pending_safa_items : []
+  const templateResult = await sendTemplateMessage({
+    phone,
+    templateName: "pending_safa_reminder",
+    parameters: [booking.customer?.name || "Customer", booking.booking_number, String(booking.pending_safa_count), items.map((item: any) => typeof item === "string" ? item : item.name || "Safa").join(", ")]
+  })
+  const result = templateResult.success ? templateResult : await sendMessage({ phone, message })
   const now = new Date()
   const next = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000)
   await supabase.from("pending_safa_reminders").insert({
