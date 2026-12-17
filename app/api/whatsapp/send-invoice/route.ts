@@ -132,7 +132,7 @@ export async function sendInvoicePDFAndWhatsAppInternal(params: {
   const aisensyInvoiceCampaign = process.env.AISENSY_INVOICE_CAMPAIGN_NAME
 
   if (aisensyInvoiceCampaign) {
-    console.log("[WhatsApp Invoice] Sending via AiSensy campaign:", aisensyInvoiceCampaign)
+    console.log("[WhatsApp Invoice] Trying AiSensy invoice campaign:", aisensyInvoiceCampaign)
     templateResult = await sendAiSensyTemplate({
       phone,
       customerName,
@@ -140,34 +140,36 @@ export async function sendInvoicePDFAndWhatsAppInternal(params: {
       templateParams: invoiceTemplateParameters,
       mediaUrl: publicUrl,
     })
-  } else {
-    // Keep WATI as the fallback provider for existing invoice templates.
+    if (!templateResult.success) {
+      console.warn("[WhatsApp Invoice] AiSensy failed; falling back to WATI:", templateResult.error)
+    }
+  }
+
+  // WATI fallback keeps invoice delivery working if AiSensy is unavailable.
+  if (!templateResult?.success) {
     templateResult = await sendTemplateMessage({
       phone,
       templateName: "booking_invoice_document_v3",
       parameters: invoiceTemplateParameters,
       mediaUrl: publicUrl,
     })
-
-    if (!templateResult.success) {
-      templateResult = await sendTemplateMessage({
-        phone,
-        templateName: "booking_invoice_document_v2",
-        parameters: invoiceTemplateParameters,
-        mediaUrl: publicUrl,
-      })
-    }
-
-    if (!templateResult.success) {
-      templateResult = await sendTemplateMessage({
-        phone,
-        templateName: "booking_invoice_document",
-        parameters: invoiceTemplateParameters,
-        mediaUrl: publicUrl,
-      })
-    }
   }
-
+  if (!templateResult.success) {
+    templateResult = await sendTemplateMessage({
+      phone,
+      templateName: "booking_invoice_document_v2",
+      parameters: invoiceTemplateParameters,
+      mediaUrl: publicUrl,
+    })
+  }
+  if (!templateResult.success) {
+    templateResult = await sendTemplateMessage({
+      phone,
+      templateName: "booking_invoice_document",
+      parameters: invoiceTemplateParameters,
+      mediaUrl: publicUrl,
+    })
+  }
   console.log("[WhatsApp Invoice] Template message result:", templateResult)
 
   if (!templateResult.success) {
