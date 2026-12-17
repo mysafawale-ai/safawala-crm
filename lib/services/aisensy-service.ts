@@ -18,9 +18,12 @@ export async function sendAiSensyTemplate(params: {
   if (!apiKey) return { success: false, error: "AISENSY_API_KEY is not configured" }
 
   try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 20000)
     const response = await fetch("https://backend.aisensy.com/campaign/t1/api/v2", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         apiKey,
         campaignName,
@@ -33,10 +36,11 @@ export async function sendAiSensyTemplate(params: {
         attributes: {},
       }),
     })
+    clearTimeout(timeout)
     const data = await response.json().catch(() => ({}))
     if (!response.ok) return { success: false, error: data.message || data.error || `AiSensy returned HTTP ${response.status}` }
     return { success: true, messageId: data.messageId || data.id || data.data?.messageId }
   } catch (error: any) {
-    return { success: false, error: error?.message || "AiSensy request failed" }
+    return { success: false, error: error?.name === "AbortError" ? "AiSensy request timed out" : error?.message || "AiSensy request failed" }
   }
 }
