@@ -123,7 +123,7 @@ export async function sendInvoicePDFAndWhatsAppInternal(params: {
   ]
 
   let templateResult
-  const aisensyInvoiceCampaign = process.env.AISENSY_INVOICE_CAMPAIGN_NAME
+  const aisensyInvoiceCampaign = process.env.AISENSY_INVOICE_CAMPAIGN_NAME || "invoice_bill_v2"
   if (aisensyInvoiceCampaign) {
     templateResult = await sendAiSensyTemplate({
       phone,
