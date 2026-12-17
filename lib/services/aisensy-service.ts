@@ -11,6 +11,7 @@ export async function sendAiSensyTemplate(params: {
   customerName: string
   campaignName?: string
   templateParams: string[]
+  mediaUrl?: string
 }): Promise<AiSensyResult> {
   const apiKey = process.env.AISENSY_API_KEY
   const campaignName = params.campaignName || process.env.AISENSY_CAMPAIGN_NAME || "pending_safa_reminder"
@@ -27,7 +28,7 @@ export async function sendAiSensyTemplate(params: {
         userName: params.customerName || "Customer",
         source: "Safawala CRM",
         templateParams: params.templateParams,
-        media: {},
+        media: params.mediaUrl ? { url: params.mediaUrl, filename: "invoice.pdf" } : {},
         tags: ["pending-safa"],
         attributes: {},
       }),
