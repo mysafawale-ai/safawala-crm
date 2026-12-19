@@ -3,9 +3,12 @@
  * Subscribes to notification updates and provides notification management
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useId, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
+import type { NotificationAreaRecord } from '@/lib/notification-areas'
+
+const NOTIFICATIONS_CHANGED = 'safawala-notifications-changed'
 
 export interface Notification {
   id: string
@@ -30,6 +33,7 @@ export interface Notification {
 interface UseNotificationsReturn {
   notifications: Notification[]
   unreadCount: number
+  unreadNotifications: NotificationAreaRecord[]
   loading: boolean
   markAsRead: (notificationId: string) => Promise<void>
   markAllAsRead: () => Promise<void>
@@ -38,34 +42,56 @@ interface UseNotificationsReturn {
   refreshNotifications: () => Promise<void>
 }
 
-export function useNotifications(): UseNotificationsReturn {
+export function useNotifications({ notifyOnInsert = true } = {}): UseNotificationsReturn {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
+  const [unreadNotifications, setUnreadNotifications] = useState<NotificationAreaRecord[]>([])
+  const channelId = useId()
+  const refreshVersion = useRef(0)
 
   // Calculate unread count
-  const unreadCount = notifications.filter((n) => !n.is_read && !n.is_archived).length
+  const unreadCount = unreadNotifications.length
 
   // Fetch notifications
   const refreshNotifications = useCallback(async () => {
+    const version = ++refreshVersion.current
     try {
       const { data: userData } = await supabase.auth.getUser()
-      if (!userData.user) return
+      if (!userData.user) {
+        if (version === refreshVersion.current) {
+          setNotifications([])
+          setUnreadNotifications([])
+        }
+        return
+      }
 
-      const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', userData.user.id)
-        .eq('is_archived', false)
-        .order('created_at', { ascending: false })
-        .limit(50)
+      const userId = userData.user.id
+      const list = await supabase.from('notifications').select('*')
+        .eq('user_id', userId).eq('is_archived', false)
+        .order('created_at', { ascending: false }).limit(50)
+      if (list.error) throw list.error
 
-      if (error) throw error
+      // Keep the existing 50-record inbox, but obtain every unread record for counts.
+      const unread: NotificationAreaRecord[] = []
+      const pageSize = 500
+      for (let offset = 0; ; offset += pageSize) {
+        const page = await supabase.from('notifications')
+          .select('id,type,entity_type,action_url,is_read,is_archived')
+          .eq('user_id', userId).eq('is_read', false).eq('is_archived', false)
+          .order('id', { ascending: true }).range(offset, offset + pageSize - 1)
+        if (page.error) throw page.error
+        unread.push(...(page.data || []))
+        if (!page.data || page.data.length < pageSize) break
+      }
 
-      setNotifications(data || [])
+      if (version === refreshVersion.current) {
+        setNotifications(list.data || [])
+        setUnreadNotifications(unread)
+      }
     } catch (error) {
       console.error('Error fetching notifications:', error)
     } finally {
-      setLoading(false)
+      if (version === refreshVersion.current) setLoading(false)
     }
   }, [])
 
@@ -124,6 +150,7 @@ export function useNotifications(): UseNotificationsReturn {
         }))
       )
 
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
       toast.success('All notifications marked as read')
     } catch (error) {
       console.error('Error marking all notifications as read:', error)
@@ -147,6 +174,7 @@ export function useNotifications(): UseNotificationsReturn {
       // Remove from local state
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
 
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
       toast.success('Notification archived')
     } catch (error) {
       console.error('Error archiving notification:', error)
@@ -167,6 +195,7 @@ export function useNotifications(): UseNotificationsReturn {
       // Remove from local state
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId))
 
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
       toast.success('Notification deleted')
     } catch (error) {
       console.error('Error deleting notification:', error)
@@ -174,79 +203,56 @@ export function useNotifications(): UseNotificationsReturn {
     }
   }, [])
 
-  // Subscribe to realtime notifications
+  // Reuse the existing notification feed and keep sidebar/inbox instances in sync.
   useEffect(() => {
     let mounted = true
-
-    const setupRealtimeSubscription = async () => {
+    let channel: ReturnType<typeof supabase.channel> | undefined
+    const refresh = () => { if (mounted) void refreshNotifications() }
+    const setup = async () => {
       const { data: userData } = await supabase.auth.getUser()
-      if (!userData.user || !mounted) return
-
-      // Initial fetch
-      await refreshNotifications()
-
-      // Subscribe to new notifications
-      const channel = supabase
-        .channel('notifications')
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${userData.user.id}`
-          },
-          (payload: any) => {
-            console.log('New notification received:', payload.new)
-            
-            const newNotification = payload.new as Notification
-
-            // Add to local state
-            setNotifications((prev) => [newNotification, ...prev])
-
-            // Show toast notification
-            showToastNotification(newNotification)
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${userData.user.id}`
-          },
-          (payload: any) => {
-            console.log('Notification updated:', payload.new)
-            
-            const updatedNotification = payload.new as Notification
-
-            // Update local state
-            setNotifications((prev) =>
-              prev.map((n) =>
-                n.id === updatedNotification.id ? updatedNotification : n
-              )
-            )
-          }
-        )
-        .subscribe()
-
-      // Cleanup
-      return () => {
-        channel.unsubscribe()
+      if (!userData.user || !mounted) {
+        if (mounted) setLoading(false)
+        return
       }
+      channel = supabase.channel(`notifications-${channelId}`)
+        .on('postgres_changes', {
+          event: 'INSERT', schema: 'public', table: 'notifications',
+          filter: `user_id=eq.${userData.user.id}`,
+        }, (payload: { new: Notification }) => {
+          if (notifyOnInsert && payload.new.is_archived === false) {
+            showToastNotification(payload.new, markAsRead)
+          }
+          refresh()
+        })
+        .on('postgres_changes', {
+          event: 'UPDATE', schema: 'public', table: 'notifications',
+          filter: `user_id=eq.${userData.user.id}`,
+        }, refresh)
+        .on('postgres_changes', {
+          event: 'DELETE', schema: 'public', table: 'notifications',
+        }, refresh)
+        .subscribe((status: string) => {
+          if (status === 'SUBSCRIBED') refresh()
+        })
+      refresh()
     }
 
-    setupRealtimeSubscription()
-
+    window.addEventListener(NOTIFICATIONS_CHANGED, refresh)
+    window.addEventListener('focus', refresh)
+    void setup()
     return () => {
       mounted = false
+      refreshVersion.current++
+      window.removeEventListener(NOTIFICATIONS_CHANGED, refresh)
+      window.removeEventListener('focus', refresh)
+      channel?.unsubscribe()
     }
-  }, [refreshNotifications])
+  }, [refreshNotifications, channelId, notifyOnInsert, markAsRead])
 
   return {
     notifications,
     unreadCount,
+    unreadNotifications,
     loading,
     markAsRead,
     markAllAsRead,
@@ -257,7 +263,7 @@ export function useNotifications(): UseNotificationsReturn {
 }
 
 // Helper function to show toast notifications
-function showToastNotification(notification: Notification) {
+function showToastNotification(notification: Notification, markAsRead: (id: string) => Promise<void>) {
   const icon = getPriorityIcon(notification.priority)
   const duration = getPriorityDuration(notification.priority)
 
@@ -267,7 +273,8 @@ function showToastNotification(notification: Notification) {
     action: notification.action_url
       ? {
           label: notification.action_label || 'View',
-          onClick: () => {
+          onClick: async () => {
+            await markAsRead(notification.id)
             window.location.href = notification.action_url!
           }
         }

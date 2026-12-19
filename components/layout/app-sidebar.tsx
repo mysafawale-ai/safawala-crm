@@ -2,7 +2,7 @@
 
 import type * as React from "react"
 import { useRouter, usePathname } from "next/navigation"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import {
   Calendar,
   Users,
@@ -54,6 +54,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import type { UserPermissions } from "@/lib/types"
 import { useI18n } from "@/lib/i18n-context"
 import { useNotifications } from "@/lib/hooks/use-notifications"
+import { groupUnreadNotifications } from "@/lib/notification-areas"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   userRole?: string
@@ -279,21 +280,9 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
   const pathname = usePathname()
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [profilePhoto, setProfilePhoto] = useState<string>("")
-  const { notifications } = useNotifications()
-
-  const getNotificationCount = (url: string) => {
-    const area = url.replace(/^\//, "").split("/")[0].toLowerCase()
-    return notifications.filter((notification) => {
-      if (notification.is_read || notification.is_archived) return false
-
-      const actionUrl = notification.action_url?.toLowerCase() || ""
-      if (actionUrl === url.toLowerCase() || actionUrl.startsWith(`${url.toLowerCase()}/`)) return true
-
-      // Fall back to the notification type for events that do not have an action URL.
-      const type = notification.type?.toLowerCase() || ""
-      return type === area || type.startsWith(`${area}_`) || type.includes(area)
-    }).length
-  }
+  const { unreadNotifications } = useNotifications({ notifyOnInsert: false })
+  const notificationCounts = useMemo(() => groupUnreadNotifications(unreadNotifications), [unreadNotifications])
+  const getNotificationCount = (url: string) => notificationCounts[url] ?? 0
 
   const getNavTitle = (title: string) => {
     const key = title.toLowerCase().replace(/[^a-z0-9]/g, "_")
@@ -439,7 +428,12 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                       <Link href={item.url} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-2">
                           <item.icon />
-                          <span className="truncate">{getNavTitle(item.title)}</span>\n                        {getNotificationCount(item.url) > 0 && (\n                          <span className="ml-auto inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">\n                            {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}\n                          </span>\n                        )}
+                          <span className="truncate">{getNavTitle(item.title)}</span>
+                          {getNotificationCount(item.url) > 0 && (
+                            <span aria-label={`${getNotificationCount(item.url)} unread notifications`} className="shrink-0 inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none">
+                              {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}
+                            </span>
+                          )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -472,7 +466,12 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                       <Link href={item.url} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-2">
                           <item.icon />
-                          <span className="truncate">{getNavTitle(item.title)}</span>\n                        {getNotificationCount(item.url) > 0 && (\n                          <span className="ml-auto inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">\n                            {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}\n                          </span>\n                        )}
+                          <span className="truncate">{getNavTitle(item.title)}</span>
+                          {getNotificationCount(item.url) > 0 && (
+                            <span aria-label={`${getNotificationCount(item.url)} unread notifications`} className="shrink-0 inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none">
+                              {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}
+                            </span>
+                          )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -505,7 +504,12 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                       <Link href={item.url} className="flex items-center justify-between w-full">
                         <div className="flex items-center gap-2">
                           <item.icon />
-                          <span className="truncate">{getNavTitle(item.title)}</span>\n                        {getNotificationCount(item.url) > 0 && (\n                          <span className="ml-auto inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold leading-none">\n                            {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}\n                          </span>\n                        )}
+                          <span className="truncate">{getNavTitle(item.title)}</span>
+                          {getNotificationCount(item.url) > 0 && (
+                            <span aria-label={`${getNotificationCount(item.url)} unread notifications`} className="shrink-0 inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none">
+                              {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}
+                            </span>
+                          )}
                         </div>
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -539,7 +543,12 @@ export function AppSidebar({ userRole = "staff", ...props }: AppSidebarProps) {
                         <Link href={item.url} className="flex items-center justify-between w-full">
                           <div className="flex items-center gap-2">
                             <item.icon />
-                            <span>{item.title}</span>
+                            <span className="truncate">{item.title}</span>
+                            {getNotificationCount(item.url) > 0 && (
+                              <span aria-label={`${getNotificationCount(item.url)} unread notifications`} className="shrink-0 inline-flex min-w-5 h-5 px-1 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none">
+                                {getNotificationCount(item.url) > 99 ? "99+" : getNotificationCount(item.url)}
+                              </span>
+                            )}
                           </div>
                           <Tooltip>
                             <TooltipTrigger asChild>

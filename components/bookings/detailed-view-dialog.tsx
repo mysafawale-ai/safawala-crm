@@ -30,6 +30,7 @@ import {
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import type { Booking } from "@/lib/types"
+import { PendingSafaPanel } from "@/components/bookings/pending-safa-panel"
 
 interface DetailedBookingViewDialogProps {
   booking: Booking | null
@@ -37,6 +38,7 @@ interface DetailedBookingViewDialogProps {
   onOpenChange: (open: boolean) => void
   bookingItems: any[]
   onStatusUpdate?: (bookingId: string, status: any, source?: string) => Promise<void>
+  onPendingSafaSaved?: (count: number) => void
 }
 
 export function DetailedBookingViewDialog({
@@ -45,6 +47,7 @@ export function DetailedBookingViewDialog({
   onOpenChange,
   bookingItems = [],
   onStatusUpdate,
+  onPendingSafaSaved,
 }: DetailedBookingViewDialogProps) {
   const router = useRouter()
   const { toast } = useToast()
@@ -476,6 +479,8 @@ export function DetailedBookingViewDialog({
               )}
             </CardContent>
           </Card>
+
+          {open && <PendingSafaPanel key={`${booking.source || "bookings"}-${booking.id}`} bookingId={booking.id} source={booking.source} onSaved={onPendingSafaSaved} />}
 
           {/* Pricing & Notes Row */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

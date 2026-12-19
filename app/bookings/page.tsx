@@ -1738,6 +1738,10 @@ export default function BookingsPage() {
             booking={selectedBooking}
             bookingItems={items}
             onStatusUpdate={handleStatusUpdate}
+            onPendingSafaSaved={(count) => {
+              setSelectedBooking((current) => current ? { ...current, pending_safa_count: count } : current)
+              void refresh()
+            }}
           />
         )
       })()}

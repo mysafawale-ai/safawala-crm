@@ -174,6 +174,8 @@ export interface Category {
 // Booking Types - Adding both Booking and BookingType for compatibility
 export interface Booking {
   id: string
+  source?: string
+  pending_safa_count?: number
   booking_number: string
   customer_id: string
   franchise_id: string
