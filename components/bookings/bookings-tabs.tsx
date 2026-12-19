@@ -180,6 +180,9 @@ export function BookingsTabs({
                   <span className="font-mono text-sm tracking-wider font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded border border-indigo-200/60">
                     {booking.booking_number}
                   </span>
+                  {typeof booking.pending_safa_count === "number" && booking.pending_safa_count > 0 && (
+                    <Badge variant="destructive" className="mt-1 whitespace-nowrap">{booking.pending_safa_count} Safas pending</Badge>
+                  )}
                 </div>
 
                 <div className={`${mode ? "col-span-3" : "col-span-2"} flex items-center justify-between lg:block`}>

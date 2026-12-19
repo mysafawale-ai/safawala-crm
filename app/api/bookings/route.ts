@@ -561,7 +561,32 @@ export async function GET(request: NextRequest) {
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     )
 
-    return NextResponse.json({ success: true, data })
+    // Pending Safa counts come from each booking's authoritative source.
+    // Keep the existing list available while the additive migration is being applied.
+    const pendingSources = [
+      { table: "product_orders", rows: productRows },
+      { table: "package_bookings", rows: packageRows },
+      { table: "direct_sales_orders", rows: directSalesRows },
+    ]
+    const pendingCounts = new Map<string, number>()
+    await Promise.all(pendingSources.map(async ({ table, rows }) => {
+      for (let offset = 0; offset < rows.length; offset += 100) {
+        const ids = rows.slice(offset, offset + 100).map((row) => row.id)
+        const result = await supabase.from(table).select("id,pending_safa_count")
+          .eq("franchise_id", franchiseId).in("id", ids)
+        if (result.error) {
+          console.warn("[BookingsAPI] Pending Safa count unavailable", result.error.code)
+          break
+        }
+        for (const row of result.data || []) {
+          pendingCounts.set(`${table}:${row.id}`, Number(row.pending_safa_count ?? 0))
+        }
+      }
+    }))
+    return NextResponse.json({ success: true, data: data.map((row) => ({
+      ...row,
+      pending_safa_count: pendingCounts.get(`${row.source === "direct_sales" ? "direct_sales_orders" : row.source}:${row.id}`),
+    })) })
   } catch (error) {
     console.error("[Bookings API] Error:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
